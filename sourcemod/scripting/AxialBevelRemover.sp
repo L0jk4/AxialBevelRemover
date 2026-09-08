@@ -12,7 +12,7 @@ public Plugin myinfo =
 	url         = "https://github.com/L0jk4/AxialBevelRemover"
 };
 
-CCollisionBSPData g_BSPData = view_as<CCollisionBSPData>(Address_Null);
+CCollisionBSPData g_BSPData;
 
 #define GAMEDATA_FILE	"AxialBevelRemover.games"
 public void OnPluginStart()
@@ -24,8 +24,8 @@ public void OnPluginStart()
 		SetFailState("could not read gamedata file \"%s.txt\"", GAMEDATA_FILE);
 	}
 
-    g_BSPData = view_as<CCollisionBSPData>(hGameData.GetAddress("g_BSPData"));
-	if (!g_BSPData.IsValid)
+    g_BSPData.addr = hGameData.GetAddress("g_BSPData");
+	if (g_BSPData.addr == Address_Null)
 	{
         delete hGameData;
 		SetFailState("failed to resolve \"g_BSPData\" address");
@@ -46,26 +46,31 @@ public void OnMapStart()
 // by overriding each corrupted brush's sides array: shifting elements and decreasing numsides (the effective array length)
 void RemoveWrongAxialBevels()
 {
-	int numBrushes = g_BSPData.numbrushes;
+	int readIndex, writeIndex, firstSideIndex, numSides;
+	bool removedAnySides;
+	M_cbrush_t brush;
+	cbrushside_t side;
+
 	int numBrushesPatched = 0;
 	int numSidesRemoved = 0;
 
-	for (int i = 0; i < numBrushes; i++)
+	g_BSPData.Refresh(); // read array bases, numbrushes
+
+	for (int i = 0; i < g_BSPData.numbrushes; i++)
 	{
-		M_cbrush_t brush = g_BSPData.GetBrush(i);
+		brush = g_BSPData.GetBrush(i);
 
-		if (brush.IsBox()) continue;
-
-		int numSides = brush.numsides;
+		numSides = brush.numsides;
+		if (numSides == 0xFFFF) continue; // #define NUMSIDES_BOXBRUSH	0xFFFF
 		if (numSides <= 6) continue;
 
-		int firstSideIndex  = brush.firstbrushside;
-		int writeIndex = firstSideIndex + 6;
-		bool removedAnySides = false;
+		firstSideIndex = brush.firstbrushside;
+		writeIndex = firstSideIndex + 6;
+		removedAnySides = false;
 
-		for (int readIndex = firstSideIndex + 6; readIndex < firstSideIndex + numSides; readIndex++)
+		for (readIndex = firstSideIndex + 6; readIndex < firstSideIndex + numSides; readIndex++)
 		{
-			M_cbrushside_t side = g_BSPData.GetBrushSide(readIndex);
+			side.LoadFrom(g_BSPData.GetBrushSide(readIndex));
 
 			if (side.bBevel && side.plane.IsAxial())
 			{
@@ -75,7 +80,7 @@ void RemoveWrongAxialBevels()
 			else 
 			{
 				if (removedAnySides) // shift the side if we "removed" (skipped) any
-					g_BSPData.GetBrushSide(writeIndex).CopyFrom(side);
+					side.StoreTo(g_BSPData.GetBrushSide(writeIndex));
 				writeIndex++;
 			}
 		}
@@ -87,7 +92,7 @@ void RemoveWrongAxialBevels()
 		}
 	}
 
-	LogMessage("scanned %d brushes | modified %d of them | wrong axial bevels removed: %d", numBrushes, numBrushesPatched, numSidesRemoved);
+	LogMessage("scanned %d brushes | modified %d of them | wrong axial bevels removed: %d", g_BSPData.numbrushes, numBrushesPatched, numSidesRemoved);
 }
 
 // ================================  helpers  =================================================================
@@ -141,28 +146,20 @@ void InitOffsets(GameData hGameData)
 	g_Offsets.CCollisionBSPData__map_brushes     = g_Offsets.Fetch(hGameData, "CCollisionBSPData::map_brushes");
 }
 
-// ---------------------------------------------------------------------
-// Base wrapper
-// ---------------------------------------------------------------------
-methodmap MemStruct
+methodmap AddressBase
 {
-	public MemStruct(Address addr)
-	{
-		return view_as<MemStruct>(addr);
-	}
-
 	property Address Address
 	{
 		public get() { return view_as<Address>(this); }
 	}
-
-	property bool IsValid
-	{
-		public get() { return view_as<Address>(this) != Address_Null; }
-	}
 }
 
-methodmap M_cplane_t < MemStruct
+Address operator+(Address l, int r)
+{
+	return l + view_as<Address>(r);
+}
+
+methodmap M_cplane_t < AddressBase
 {
 	public M_cplane_t(Address addr)
 	{
@@ -171,29 +168,24 @@ methodmap M_cplane_t < MemStruct
 
 	property float normal_x
 	{
-		public get() { return view_as<float>(LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cplane_t__normal + 0), NumberType_Int32)); }
-		public set(float value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cplane_t__normal + 0), view_as<int>(value), NumberType_Int32); }
+		public get() { return view_as<float>(LoadFromAddress(this.Address + g_Offsets.cplane_t__normal + 0, NumberType_Int32)); }
+		public set(float value) { StoreToAddress(this.Address + g_Offsets.cplane_t__normal + 0, value, NumberType_Int32); }
 	}
 
 	property float normal_y
 	{
-		public get() { return view_as<float>(LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cplane_t__normal + 4), NumberType_Int32)); }
-		public set(float value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cplane_t__normal + 4), view_as<int>(value), NumberType_Int32); }
+		public get() { return view_as<float>(LoadFromAddress(this.Address + g_Offsets.cplane_t__normal + 4, NumberType_Int32)); }
+		public set(float value) { StoreToAddress(this.Address + g_Offsets.cplane_t__normal + 4, value, NumberType_Int32); }
 	}
 
 	property float normal_z
 	{
-		public get() { return view_as<float>(LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cplane_t__normal + 8), NumberType_Int32)); }
-		public set(float value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cplane_t__normal + 8), view_as<int>(value), NumberType_Int32); }
+		public get() { return view_as<float>(LoadFromAddress(this.Address + g_Offsets.cplane_t__normal + 8, NumberType_Int32)); }
+		public set(float value) { StoreToAddress(this.Address + g_Offsets.cplane_t__normal + 8, value, NumberType_Int32); }
 	}
 
 	public bool IsAxial()
 	{
-		if (!this.IsValid)
-		{
-			return false;
-		}
-
 		float x = this.normal_x, y = this.normal_y, z = this.normal_z;
 		return (x == 1.0 || x == -1.0 || 
                 y == 1.0 || y == -1.0 || 
@@ -201,7 +193,7 @@ methodmap M_cplane_t < MemStruct
 	}
 }
 
-methodmap M_cbrushside_t < MemStruct
+methodmap M_cbrushside_t < AddressBase
 {
 	public M_cbrushside_t(Address addr)
 	{
@@ -210,91 +202,92 @@ methodmap M_cbrushside_t < MemStruct
 
 	property M_cplane_t plane
 	{
-		public get() { return view_as<M_cplane_t>(LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cbrushside_t__plane), NumberType_Int32)); }
-		public set(M_cplane_t value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cbrushside_t__plane), view_as<int>(value), NumberType_Int32); }
+		public get() { return view_as<M_cplane_t>(LoadFromAddress(this.Address + g_Offsets.cbrushside_t__plane, NumberType_Int32)); }
+		public set(M_cplane_t value) 			 { StoreToAddress(this.Address + g_Offsets.cbrushside_t__plane, value, NumberType_Int32); }
 	}
 
 	property int surfaceIndex
 	{
-		public get() { return LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cbrushside_t__surfaceIndex), NumberType_Int16) & 0xFFFF; }
-		public set(int value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cbrushside_t__surfaceIndex), value, NumberType_Int16); }
+		public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrushside_t__surfaceIndex, NumberType_Int16); }
+		public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrushside_t__surfaceIndex, value, NumberType_Int16); }
 	}
 
 	property bool bBevel
 	{
-		public get() { return LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cbrushside_t__bBevel), NumberType_Int16) & 0xFFFF; }
-		public set(bool value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cbrushside_t__bBevel), value, NumberType_Int16); }
-	}
-
-	public void CopyFrom(M_cbrushside_t other)
-	{
-		this.plane        = other.plane;
-		this.surfaceIndex = other.surfaceIndex;
-		this.bBevel       = other.bBevel;
+		public get() {   return LoadFromAddress(this.Address + g_Offsets.cbrushside_t__bBevel, NumberType_Int16); }
+		public set(bool value) { StoreToAddress(this.Address + g_Offsets.cbrushside_t__bBevel, value, NumberType_Int16); }
 	}
 }
 
-methodmap M_cbrush_t < MemStruct
+enum struct cbrushside_t
+{
+	M_cplane_t plane;
+	int surfaceIndex;
+	bool bBevel;
+
+	void LoadFrom(M_cbrushside_t side)
+	{
+		this.plane 			= side.plane;
+		this.surfaceIndex 	= side.surfaceIndex;
+		this.bBevel 		= side.bBevel;
+	}
+	void StoreTo(M_cbrushside_t side)
+	{
+		side.plane 			= this.plane;
+		side.surfaceIndex 	= this.surfaceIndex;
+		side.bBevel 		= this.bBevel;
+	}
+}
+
+
+methodmap M_cbrush_t < AddressBase
 {
 	public M_cbrush_t(Address addr)
 	{
 		return view_as<M_cbrush_t>(addr);
 	}
 
-	property int contents
-	{
-		public get() { return LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cbrush_t__contents), NumberType_Int32); }
-		public set(int value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cbrush_t__contents), value, NumberType_Int32); }
-	}
+	// property int contents
+	// {
+	// 	public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrush_t__contents, NumberType_Int32); }
+	// 	public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrush_t__contents, value, NumberType_Int32); }
+	// }
 
 	property int numsides
 	{
-		public get() { return LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cbrush_t__numsides), NumberType_Int16) & 0xFFFF; }
-		public set(int value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cbrush_t__numsides), value, NumberType_Int16); }
+		public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrush_t__numsides, NumberType_Int16); }
+		public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrush_t__numsides, value, NumberType_Int16); }
 	}
 
 	property int firstbrushside
 	{
-		public get() { return LoadFromAddress(this.Address + view_as<Address>(g_Offsets.cbrush_t__firstbrushside), NumberType_Int16) & 0xFFFF; }
-		public set(int value) { StoreToAddress(this.Address + view_as<Address>(g_Offsets.cbrush_t__firstbrushside), value, NumberType_Int16); }
-	}
-
-	public bool IsBox()
-	{
-		return this.numsides == 0xFFFF; // #define NUMSIDES_BOXBRUSH	0xFFFF
+		public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrush_t__firstbrushside, NumberType_Int16); }
+		public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrush_t__firstbrushside, value, NumberType_Int16); }
 	}
 }
 
-methodmap CCollisionBSPData < MemStruct
+enum struct CCollisionBSPData
 {
-	public CCollisionBSPData(Address addr)
+	Address addr;
+
+	Address map_brushsides;
+	Address map_brushes;
+	int numbrushes;
+
+	void Refresh()
 	{
-		return view_as<CCollisionBSPData>(addr);
+		this.map_brushsides = view_as<Address> (LoadFromAddress(this.addr + g_Offsets.CCollisionBSPData__map_brushsides, NumberType_Int32));
+		this.map_brushes    = view_as<Address> (LoadFromAddress(this.addr + g_Offsets.CCollisionBSPData__map_brushes,    NumberType_Int32));
+		this.numbrushes		=					LoadFromAddress(this.addr + g_Offsets.CCollisionBSPData__numbrushes,	 NumberType_Int32);
+	} 
+	
+	M_cbrushside_t GetBrushSide(int index)
+	{
+		return view_as<M_cbrushside_t>(this.map_brushsides + index * g_Offsets.cbrushside_t___size);
 	}
 
-	property Address map_brushsides
+	M_cbrush_t GetBrush(int index)
 	{
-		public get() { return view_as<Address>(LoadFromAddress(this.Address + view_as<Address>(g_Offsets.CCollisionBSPData__map_brushsides), NumberType_Int32)); }
-	}
-
-	property int numbrushes
-	{
-		public get() { return LoadFromAddress(this.Address + view_as<Address>(g_Offsets.CCollisionBSPData__numbrushes), NumberType_Int32); }
-	}
-
-	property Address map_brushes
-	{
-		public get() { return view_as<Address>(LoadFromAddress(this.Address + view_as<Address>(g_Offsets.CCollisionBSPData__map_brushes), NumberType_Int32)); }
-	}
-
-
-	public M_cbrush_t GetBrush(int index)
-	{
-		return view_as<M_cbrush_t>(this.map_brushes + view_as<Address>(index * g_Offsets.cbrush_t___size));
-	}
-
-	public M_cbrushside_t GetBrushSide(int index)
-	{
-		return view_as<M_cbrushside_t>(this.map_brushsides + view_as<Address>(index * g_Offsets.cbrushside_t___size));
+		return view_as<M_cbrush_t>(this.map_brushes + index * g_Offsets.cbrush_t___size);
 	}
 }
