@@ -4,6 +4,4 @@
 
 ### For peace of mind
 
-Plugin modifies `CCollisionBSPData::map_brushsides`, but it is just where arrays of brushes' sides are put together one after each other. 
-So we are basicly changing an individual brush's sides array located in a chunk named `map_brushsides`. 
-Moreover in engine only collision accesses it, so there can be no side effects.
+The plugin modifies `CCollisionBSPData::map_brushsides`, but this is simply where the arrays of brush sides are stored consecutively, one after another. So, essentially, we are modifying an individual brush’s side array located in a chunk named `map_brushsides`. Moreover, in the engine, this data is accessed only by the collision system, so there can be no side effects.
