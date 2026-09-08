@@ -8,8 +8,8 @@
 			{
 				"windows"
 				{
-					"signature"		"g_BSPData"
-					"read"			"1"
+					"signature"		"g_BSPData" // 68 90 38 62 10  | push  offset g_BSPData
+					"read"			"1"			//    ^^ ^^ ^^ ^^  = sig + 1 = address of Struct* g_BSPData
 				}
 				"linux"
 				{
@@ -21,7 +21,7 @@
 
 		"Signatures"
 		{
-            //"portalnum > numareaportals" in CM_SetAreaPortalStates
+            // "portalnum > numareaportals" in CM_SetAreaPortalStates
             "g_BSPData"
             {
                 "library"       "engine"
@@ -30,8 +30,10 @@
             }
 		}
 
+		// "Bad brushside texinfo" in CollisionBSPData_LoadBrushSides
 		"Offsets"
 		{
+			// public/mathlib/mathlib.h
 			"cplane_t::normal"
 			{
 				"windows"	"0"
@@ -43,7 +45,7 @@
 				"windows"	"0"
 				"linux"		"0"
 			}
-			"cbrushside_t::surfaceIndex"
+			"cbrushside_t::surfaceIndex" 
 			{
 				"windows"	"4"
 				"linux"		"4"
@@ -59,7 +61,7 @@
 				"linux"		"8"
 			}
 
-			"cbrush_t::contents"
+			"cbrush_t::contents" // unused
 			{
 				"windows"	"0"
 				"linux"		"0"
