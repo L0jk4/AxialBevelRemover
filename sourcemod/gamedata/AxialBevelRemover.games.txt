@@ -14,7 +14,7 @@
 				"linux"
 				{
 					"signature"		"g_BSPData"
-					"read"			"3"
+					"read"			"0"
 				}
 			}
 		}
@@ -25,8 +25,8 @@
             "g_BSPData"
             {
                 "library"       "engine"
-                "windows"       "\x68\x2A\x2A\x2A\x2A\x0F\x95\xC1"
-                "linux"         "\xC7\x45\x2A\x2A\x2A\x2A\x2A\x8D\x65\x2A\x5B\x5E\x5D\xE9\x2A\x2A\x2A\x2A\x8D\x74\x26\x2A\x83\xEC"
+                "windows"       "\x68\x2A\x2A\x2A\x2A\x0F\x95\xC1\x88\x0C\x30"
+                "linux"         "@g_BSPData"
             }
 		}
 
@@ -73,13 +73,13 @@
 			}
 			"cbrush_t::firstbrushside"
 			{
-				"windows"	"6"
-				"linux"		"6"
+				"windows"	"8" 
+				"linux"		"8" 
 			}
 			"cbrush_t size"
 			{
-				"windows"	"8"
-				"linux"		"8"
+				"windows"	"12"
+				"linux"		"12"
 			}
 
 			"CCollisionBSPData::map_brushsides"

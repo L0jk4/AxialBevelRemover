@@ -17,22 +17,18 @@ CCollisionBSPData g_BSPData;
 #define GAMEDATA_FILE	"AxialBevelRemover.games"
 public void OnPluginStart()
 {
-    GameData hGameData = new GameData(GAMEDATA_FILE);
-	if (hGameData == null)
-	{
-	    delete hGameData;
-		SetFailState("could not read gamedata file \"%s.txt\"", GAMEDATA_FILE);
-	}
+	GameData gd = new GameData(GAMEDATA_FILE);
+	if (gd == null) { delete gd; SetFailState("Failed to load gamedata file: %s", GAMEDATA_FILE); }
 
-    g_BSPData.addr = hGameData.GetAddress("g_BSPData");
+    g_BSPData.addr = gd.GetAddress("g_BSPData");
 	if (g_BSPData.addr == Address_Null)
 	{
-        delete hGameData;
+        delete gd;
 		SetFailState("failed to resolve \"g_BSPData\" address");
 	}
 
-	InitOffsets(hGameData);
-    delete hGameData;
+	InitOffsets(gd);
+    delete gd;
     
 	RemoveWrongAxialBevels(); // to cover lateload
 }
@@ -255,23 +251,20 @@ methodmap M_cbrush_t < AddressBase
 
 	property int numsides
 	{
-		public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrush_t__numsides, NumberType_Int16); }
-		public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrush_t__numsides, value, NumberType_Int16); }
+		public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrush_t__numsides, NumberType_Int32); }
+		public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrush_t__numsides, value, NumberType_Int32); }
 	}
 
 	property int firstbrushside
 	{
-		public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrush_t__firstbrushside, NumberType_Int16); }
-		public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrush_t__firstbrushside, value, NumberType_Int16); }
+		public get() {  return LoadFromAddress(this.Address + g_Offsets.cbrush_t__firstbrushside, NumberType_Int32); }
+		public set(int value) { StoreToAddress(this.Address + g_Offsets.cbrush_t__firstbrushside, value, NumberType_Int32); }
 	}
 }
 
 enum struct CCollisionBSPData
 {
 	Address addr;
-
-	Address map_brushsides;
-	Address map_brushes;
 	int numbrushes;
 
 	void Refresh()
@@ -290,4 +283,8 @@ enum struct CCollisionBSPData
 	{
 		return view_as<M_cbrush_t>(this.map_brushes + index * g_Offsets.cbrush_t___size);
 	}
+	
+	// private:
+	Address map_brushsides;
+	Address map_brushes;
 }
